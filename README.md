@@ -1,51 +1,38 @@
 # flamenco-classifier
 
-Extracción de features de audio para clasificación automática de palos flamencos, sobre el dataset [cante100](https://mtg.upf.edu/research/datasets/cante100).
+Automatic flamenco *palo* (style) classifier from audio, based on acoustic features with explicit musicological grounding (Phrygian mode, Andalusian cadence, position of the metric close within the 12-beat compás).
 
-Desarrollado como parte de una investigación en musicología computacional del flamenco.
+Built as a portfolio project during a transition from professional performer (classical and flamenco piano) to Data Science/ML, with a focus on computational Music Information Retrieval (MIR) research.
 
----
-
-## ¿Qué hace?
-
-El pipeline extrae features musicológicamente informadas de 100 grabaciones de cante flamenco (10 palos × 10 intérpretes), con el objetivo de entrenar clasificadores que distingan entre soleares, seguiriyas, bulerías, alegrías y otros palos.
-
-Las features integran tanto características acústicas globales (MFCCs, F0, chroma) como features posicionales específicas del compás flamenco de 12 pulsos.
+**Live app:** [web-production-aad2f.up.railway.app](https://web-production-aad2f.up.railway.app)
 
 ---
 
-## Archivos
+## What it does
 
-| Archivo | Descripción |
+Given an audio file (MP3/WAV), the model predicts which of these four palos it belongs to:
+
+**soleares · seguiriyas · bulerías · alegrías**
+
+These four were chosen because they share the 12-beat flamenco compás but differ in accentuation, mode, and the position of the metric close — allowing isolation of rhythmic-structural features specific to each, rather than relying only on timbre or global tempo.
+
+Classification is based on guitar/compás rather than vocal melody: each palo's basic compás pattern is musicologically "immediately identifiable," while a melody-by-melody approach is PhD-level scope, not portfolio scope.
+
+---
+
+## Musicological grounding → features
+
+| Musicological concept | Feature |
 |---|---|
-| `flamenco.py` | Pipeline principal: carga audio, extrae features, guarda CSV |
-| `palo_templates.py` | Plantillas musicológicas por palo (compás, acentos, armonía) |
-| `positional_beat_prototype.py` | Prototipo de beat-tracking posicionado en el ciclo de 12 pulsos |
-| `flamenco_classifier.ipynb` | Notebook de exploración y visualización |
-| `cante100_features_v3.csv` | Dataset de features extraídas (100 tracks × 60 columnas) |
+| Phrygian mode / Andalusian cadence | `bII_energy`, `ratio_mayor_menor` |
+| Mixolydian mode (alegrías, major mode) | `bVII_energy` |
+| Position of the metric close in the 12-beat cycle | `freq_tonica_pos10`, `freq_bII_pos3` |
+| Harmonic tension by accent position | `harmonic_entropy_mean` |
+| Rhythm / compás (proxy) | `tempo_bpm` — strongest single discriminating feature |
 
----
+Also included: chroma profile relative to the tonic (12 dim), F0 (median, range, std via `pyin`), MFCCs 1–13, spectral centroid, rolloff, ZCR, RMS.
 
-## Features extraídas
-
-### Globales
-- **Tónica estimada** (pitch class 0–11, nombre)
-- **bII\_energy** — energía del grado frigio (caracteriza soleá, seguiriya, bulería)
-- **bVII\_energy** — grado mixolidio (caracteriza alegrías en modo mayor)
-- **ratio\_mayor\_menor** — discrimina modo frigio / menor / mayor
-- **Perfil chroma relativo** (12 dimensiones, normalizado a tónica)
-- **F0 mediana, rango y desviación** (solo frames voiced, via pyin)
-- **pct\_voiced** — porcentaje de frames con voz detectada
-- **Spectral centroid, rolloff, ZCR, RMS** (media y std)
-- **MFCCs 1–13** (media y std)
-- **Tempo** estimado en BPM
-
-### Posicionales (nuevas en v3)
-Calculadas sobre el ciclo de 12 pulsos con `offset_beats=-2`, usando la plantilla del palo correspondiente como referencia:
-
-- **freq\_tonica\_pos10** — frecuencia con que la tónica cae en el pulso 10 (posición de reposo en la familia soleá)
-- **freq\_bII\_pos3** — frecuencia del grado frigio en el pulso 3 (tensión característica de soleá y bulería)
-- **harmonic\_entropy\_mean** — entropía armónica media en las posiciones de acento del compás
+Positional features are computed over the 12-beat cycle (`offset_beats=-2`) using each palo's rhythmic template as reference (`palo_templates.py`). Librosa's beat 0 does not reliably align with the flamenco pulse 1, so the position of the first real accent requires manual annotation before template comparison is meaningful.
 
 ---
 
@@ -53,43 +40,57 @@ Calculadas sobre el ciclo de 12 pulsos con `offset_beats=-2`, usando la plantill
 
 | Model | CV F1-macro | Std |
 |---|---|---|
-| Random Forest (v3) | 0.645 | ±0.115 |
-| Gradient Boosting | 0.610 | ±0.218 |
-| SVM (RBF) | 0.580 | ±0.164 |
+| **Random Forest** | **0.66** | — |
+| Gradient Boosting | 0.61 | ±0.22 |
+| SVM (RBF) | 0.58 | ±0.16 |
 
-Best model: Random Forest. Seguiriyas and bulerías are best classified; soleares is the weakest class (shared Phrygian mode with seguiriyas, shared 12-beat compás with bulerías and alegrías).
+Trained on ~40 examples (10 per palo) from TONAS and cante100/corpusCOFLA. Random Forest performs best; seguiriyas and bulerías are the best-classified, soleares is the weakest class (shares Phrygian mode with seguiriyas and 12-beat compás with bulerías/alegrías).
+
+Predictions below 0.4 confidence are flagged as "uncertain" rather than forced into a class.
 
 ---
 
-## Uso
+## Files
+
+| File | Description |
+|---|---|
+| `app.py` | Streamlit app — upload an audio file, get predicted palo + probabilities |
+| `flamenco.py` | Feature extraction pipeline from raw audio |
+| `palo_templates.py` | Rhythmic/harmonic templates per palo (compás, accents, harmony) |
+| `positional_beat_prototype.py` | Beat-tracking prototype positioned within the 12-beat cycle |
+| `flamenco_classifier.ipynb` | Development notebook: extraction → EDA → training → evaluation |
+| `flamenco_classifier_v3.joblib` | Trained pipeline (StandardScaler + Random Forest) |
+| `cante100_features_v3.csv` | Extracted features for the full corpus (100 tracks × 60 columns) — used during the exploratory phase |
+
+---
+
+## Datasets
+
+- **TONAS** — a cappella cantes, used for the training set of the 4 target palos.
+- **[cante100](https://mtg.upf.edu/research/datasets/cante100)** (Music Technology Group, UPF) — 100 recordings, 10 palo families. Used during the exploratory feature-design phase across the full corpus, before narrowing the problem to the 4 target palos; the included CSV reflects that initial exploration.
+
+Only TONAS audio is kept locally for development; no audio is distributed in this repository (see `.gitignore`).
+
+---
+
+## Local usage
 
 ```bash
-pip install librosa scipy pandas tqdm
+pip install -r requirements.txt
 ```
 
-Coloca los audios del cante100 en `~/Desktop/cante100audio/` y ejecuta:
-
+Extract features from your own audio:
 ```bash
 python flamenco.py
 ```
 
-Genera `cante100_features_v3.csv` con 100 filas × 60 columnas.
-
----
-
-## Dataset
-
-[cante100](https://mtg.upf.edu/research/datasets/cante100) — Music Technology Group, Universitat Pompeu Fabra.  
-100 grabaciones de cante flamenco, 10 palos × 10 intérpretes.
-
----
-
-## Palos cubiertos
-
-`soleares` · `seguiriyas` · `bulerias` · `alegrias` · `fandangos` · `tientostangos` · `tonas` · `cantesmineros` · `cantesamericanos` · `malaguenasgraninas`
+Run the prediction app:
+```bash
+streamlit run app.py
+```
 
 ---
 
 ## Author
 
-Laura Ortega — professional pianist (classical and flamenco), Data Scientist and AI.
+Laura Ortega — professional pianist (classical and flamenco), transitioning to Data Science/AI. Master's in flamenco (ESMUC), Cambridge Data Science Career Accelerator.
