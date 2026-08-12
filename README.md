@@ -40,13 +40,14 @@ Positional features are computed over the 12-beat cycle (`offset_beats=-2`) usin
 
 | Model | CV F1-macro | Std |
 |---|---|---|
-| **Random Forest** | **0.66** | — |
+| Random Forest (v2 features) | 0.662 | ±0.147 |
+| **Random Forest (v3, deployed)** | **0.645** | **±0.115** |
 | Gradient Boosting | 0.61 | ±0.22 |
 | SVM (RBF) | 0.58 | ±0.16 |
 
-Trained on ~40 examples (10 per palo) from TONAS and cante100/corpusCOFLA. Random Forest performs best; seguiriyas and bulerías are the best-classified, soleares is the weakest class (shares Phrygian mode with seguiriyas and 12-beat compás with bulerías/alegrías).
+The deployed model uses v3 features (adding three positional beat-cycle features derived from the 12-beat compás). These do not improve mean F1-macro over v2, but reduce cross-validation variance (±0.115 vs ±0.147), suggesting mild regularisation rather than added discriminative power on their own. This is likely due to beat-tracking offset uncertainty and guitar/vocal chroma contamination — both discussed in the notebook (§5.4). Manual per-track beat annotation is a natural next step to properly test the positional hypothesis.
 
-Predictions below 0.4 confidence are flagged as "uncertain" rather than forced into a class.
+Random Forest outperforms Gradient Boosting and SVM regardless of feature set. Seguiriyas and bulerías are the best-classified palos; soleares is the weakest class (shares Phrygian mode with seguiriyas and 12-beat compás with bulerías/alegrías). Predictions below 0.4 confidence are flagged as "uncertain" rather than forced into a class.
 
 ---
 
