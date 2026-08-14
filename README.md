@@ -1,5 +1,7 @@
 # flamenco-classifier
 
+[![tests](https://github.com/1lauraog15-cloud/flamenco-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/1lauraog15-cloud/flamenco-classifier/actions/workflows/tests.yml)
+
 Automatic flamenco *palo* (style) classifier from audio, based on acoustic features with explicit musicological grounding (Phrygian mode, Andalusian cadence, position of the metric close within the 12-beat compás).
 
 Built as a portfolio project during a transition from professional performer (classical and flamenco piano) to Data Science/ML, with a focus on computational Music Information Retrieval (MIR) research.
@@ -62,6 +64,9 @@ Random Forest outperforms Gradient Boosting and SVM regardless of feature set. S
 | `flamenco_classifier.ipynb` | Development notebook: extraction → EDA → training → evaluation |
 | `flamenco_classifier_v3.joblib` | Trained pipeline (StandardScaler + Random Forest) |
 | `cante100_features_v3.csv` | Extracted features for the full corpus (100 tracks × 60 columns) — used during the exploratory phase |
+| `tests/` | Test suite (see below) |
+| `.github/workflows/tests.yml` | CI: lint + tests on Python 3.11 and 3.12 |
+| `requirements-dev.txt` | Development/CI dependencies (not installed on deploy) |
 
 ---
 
@@ -89,6 +94,32 @@ Run the prediction app:
 ```bash
 streamlit run app.py
 ```
+
+---
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest                    # full suite
+pytest -m "not slow"      # skip the audio-processing test (~1s total)
+```
+
+The suite runs on every push and pull request against `main`, on Python 3.11 and 3.12.
+
+What is covered, and why:
+
+| Area | What it checks |
+|---|---|
+| `test_parse_label.py` | Filename → palo label, including the dataset's known spelling errors (`buleria`, `buerias`, `malagenasgranainas`). Locks the normalisation map so an edit can't silently change the class distribution. |
+| `test_positional_features.py` | The 12-beat cycle arithmetic — the off-by-one risk in `freq_tonica_pos10` / `freq_bII_pos3`. Uses synthetic degree sequences, no audio. |
+| `test_palo_templates.py` | Structural contract of the hand-written musicological templates: required keys, accents within 1–12, no duplicates, `perceptual_downbeat` is an actual accent. |
+| `test_model_artifact.py` | The serialised pipeline loads, exposes the 4 expected classes, and `predict_proba` returns a valid distribution. |
+| *(same file)* | **Cross-module consistency:** the model's `feature_cols` match what `flamenco.py` produces, and `PALO_LABELS` in `app.py` covers exactly the model's classes. This is the realistic production failure mode — adding a feature to the extractor and deploying against a model trained without it. |
+
+What is deliberately **not** covered: model performance. Accuracy and F1 belong to cross-validation in the notebook, not to a pass/fail gate — a threshold test here would either be so loose it's meaningless or so tight it fails on a legitimate retrain. The templates' musicological *content* is likewise not asserted; that is domain judgement, not something CI can adjudicate.
+
+Linting is limited to hard errors (`E9,F63,F7,F82`: broken syntax, undefined names, invalid comparisons). Style rules are not enforced.
 
 ---
 
