@@ -1,0 +1,6 @@
+# Dependencias solo de desarrollo/CI. No se instalan en el despliegue (Procfile
+# usa requirements.txt), para no engordar la imagen de Railway.
+-r requirements.txt
+
+pytest==8.4.2
+ruff==0.14.4
