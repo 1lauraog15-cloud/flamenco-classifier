@@ -6,7 +6,7 @@ Automatic flamenco *palo* (style) classifier from audio, based on acoustic featu
 
 Built as a portfolio project during a transition from professional performer (classical and flamenco piano) to Data Science/ML, with a focus on computational Music Information Retrieval (MIR) research.
 
-**Live app:** [web-production-aad2f.up.railway.app](https://web-production-aad2f.up.railway.app)
+**Live app:** [flamenco-palo-classifier.streamlit.app](https://flamenco-palo-classifier.streamlit.app/)
 
 ---
 
