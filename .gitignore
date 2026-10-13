@@ -1,8 +1,10 @@
 # Audio (demasiado pesado para git)
 cante100audio/
+data/audio/
 *.mp3
 *.wav
 *.flac
+*.ogg
 *.m4a
 
 # Versiones anteriores de features
