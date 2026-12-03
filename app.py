@@ -10,11 +10,9 @@ import streamlit as st
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 
-from flamenco import extract_features
-from palo_templates import PALO_TEMPLATES
+from flamenco import EXTRACTION_TEMPLATE, extract_features
 
 MODEL_PATH = os.path.join(_HERE, "flamenco_classifier_v3.joblib")
-FALLBACK_TEMPLATE = PALO_TEMPLATES["soleá"]
 CONFIDENCE_THRESHOLD = 0.4
 
 PALO_LABELS = {
@@ -37,7 +35,7 @@ st.markdown(
     "**soleares**, **seguiriyas**, **bulerías**, or **alegrías**. "
     "The model uses 47 musicologically informed audio features "
     "(chroma, F0, MFCCs, Phrygian mode indicators, positional beat-cycle features) "
-    "trained on the [cante100](https://mtg.upf.edu/research/datasets/cante100) dataset."
+    "trained on the [cante100](https://zenodo.org/record/1322542) dataset."
 )
 
 st.divider()
@@ -50,11 +48,9 @@ if uploaded is not None:
         tmp.write(uploaded.read())
         tmp_path = tmp.name
 
-    st.write("Procesando...")
-
     with st.spinner("Extracting audio features… this takes 20–40 seconds."):
         try:
-            feats = extract_features(tmp_path, palo_template=FALLBACK_TEMPLATE)
+            feats = extract_features(tmp_path, palo_template=EXTRACTION_TEMPLATE)
         except Exception as exc:
             st.error(f"Feature extraction failed: {exc}")
             os.unlink(tmp_path)

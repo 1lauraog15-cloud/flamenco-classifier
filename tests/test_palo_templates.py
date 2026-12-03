@@ -9,7 +9,7 @@ rango 1–12.
 
 import pytest
 
-from flamenco import LABEL_TO_TEMPLATE, FALLBACK_TEMPLATE, TARGET_4
+from flamenco import EXTRACTION_TEMPLATE
 from palo_templates import PALO_TEMPLATES, to_dataframe
 
 PALOS = list(PALO_TEMPLATES)
@@ -73,14 +73,8 @@ def test_las_alegrias_son_el_unico_palo_en_modo_mayor():
     assert PALO_TEMPLATES["seguiriya"]["mode"] == "phrygian"
 
 
-def test_todas_las_etiquetas_objetivo_mapean_a_una_plantilla_existente():
-    for etiqueta in TARGET_4:
-        clave = LABEL_TO_TEMPLATE[etiqueta]
-        assert clave in PALO_TEMPLATES, f"{etiqueta} → {clave} no existe"
-
-
-def test_la_plantilla_de_respaldo_existe():
-    assert FALLBACK_TEMPLATE in PALO_TEMPLATES
+def test_la_plantilla_de_extraccion_es_una_de_las_definidas():
+    assert any(EXTRACTION_TEMPLATE is t for t in PALO_TEMPLATES.values())
 
 
 def test_to_dataframe_aplana_sin_perder_atributos():
