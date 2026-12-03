@@ -39,8 +39,7 @@ PALO_TEMPLATES = {
         "perceptual_downbeat": 3,  # misma convención de la familia de la soleá
         "mode": "phrygian_or_minor_or_major",  # variable según el estilo, pero
         "mode_predominant": "phrygian",        # el frigio flamenco es el más
-                                                # frecuente en la práctica (dato
-                                                # de campo confirmado por Laura)
+                                                # frecuente en la práctica
         "tension_beat": 3,
         "tension_degree": "bII",           # V si el cante está en modo menor
         "tension_degree_minor_mode": "V",
@@ -85,7 +84,7 @@ PALO_TEMPLATES = {
                         "(3 negras + 2 negras con puntillo)",
         "accents": [8, 10, 12, 3, 6],  # mismo conjunto de acentos que soleá/
                                        # bulería/alegrías pero en otro orden de
-                                       # entrada al ciclo (confirmado por Laura)
+                                       # entrada al ciclo
         "perceptual_downbeat": 8,      # el cante/guitarra entra percibiendo el 8
                                        # como primer tiempo fuerte del compás y
                                        # de la frase -- clave para alinear el

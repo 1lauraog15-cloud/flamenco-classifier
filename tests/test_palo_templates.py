@@ -1,8 +1,8 @@
 """Tests estructurales de `PALO_TEMPLATES`.
 
 Las plantillas son datos musicológicos escritos a mano (Asensio, Castro Buendía
-2014, Cañizares) y se editan a mano. Estos tests no validan la musicología —
-eso es juicio de dominio — sino el contrato estructural del que depende el
+2014, Cañizares) y se editan a mano. Estos tests no validan la musicología
+(eso es juicio de dominio), sino el contrato estructural del que depende el
 código de extracción: claves presentes, tipos correctos, posiciones dentro del
 rango 1–12.
 """

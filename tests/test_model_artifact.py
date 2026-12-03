@@ -2,7 +2,7 @@
 
 No se comprueba el rendimiento del modelo (eso está en el notebook, con CV):
 se comprueba que el `.joblib` versionado sigue siendo cargable, que expone las
-cuatro clases esperadas, y —lo importante para el despliegue— que las columnas
+cuatro clases esperadas, y, lo importante para el despliegue, que las columnas
 que el modelo espera coinciden exactamente con las que produce
 `extract_features` y con las etiquetas que muestra `app.py`.
 

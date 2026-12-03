@@ -1,6 +1,6 @@
 # Tempo priors invert the metrical ordering of flamenco palos
 
-**Laura Ortega** — working note, October 2026
+**Laura Ortega**, working note, October 2026
 
 ## Summary
 
@@ -8,8 +8,8 @@ Standard automatic tempo estimation, applied to a corpus of flamenco cante,
 does not merely add noise to the tempo of each recording: it reorders the
 palos with respect to one another. On 40 recordings from cante100 spanning
 four palos, the estimator compresses a true pulse range of 69–235 BPM into an
-output range of 89–172 BPM — a 2.7-fold contraction toward a geometric mean of
-127.9 BPM — and in doing so reports *bulerías* as slower than *soleá*, which
+output range of 89–172 BPM (a 2.7-fold contraction toward a geometric mean of
+127.9 BPM), and in doing so reports *bulerías* as slower than *soleá*, which
 reverses the musical relation between the two.
 
 The mechanism is identifiable. Librosa's `feature.tempo` weights the
@@ -27,11 +27,13 @@ it does not address the ordering problem.
 
 The observations arose while building a four-palo audio classifier
 (soleá, seguiriya, bulería, alegrías; Random Forest over 47 features;
-F1-macro 0.645). A feature-block ablation showed that four features carry
-essentially the whole model — `bII_energy`, `bVII_energy`,
-`ratio_mayor_menor` and `tempo_bpm` — reaching F1-macro 0.673 on their own
-against 0.668 for all 47. Tempo is therefore not a peripheral descriptor here;
-it is load-bearing, which is what makes its behaviour worth examining.
+F1-macro 0.645). A feature ablation showed that four features carry
+most of the model: `bII_energy`, `bVII_energy`, `ratio_mayor_menor` and
+`tempo_bpm` reach F1-macro 0.66 on their own, against 0.61 for all 47
+(means over 20 different 5-fold splits; notebook §5.3). Without
+`tempo_bpm`, the other three fall to 0.31, close to chance (0.25). Tempo is
+therefore not a peripheral descriptor here; the model depends on it, which is
+what makes its behaviour worth examining.
 
 ## 2. Quantisation to integer lags
 
@@ -50,8 +52,8 @@ The resulting resolution is coarse at flamenco tempi: 4.7 BPM per bin at
 **Correction.** Fitting a parabola to the three autocorrelation samples around
 the selected lag recovers the sub-bin maximum. The order of operations matters:
 the prior must select the peak first. Interpolating around a plain argmax
-instead locks onto a competing peak at two-thirds of the true period — a direct
-consequence of the ternary groups in the 3+3+2+2+2 subdivision — and fails on
+instead locks onto a competing peak at two-thirds of the true period (a direct
+consequence of the ternary groups in the 3+3+2+2+2 subdivision) and fails on
 three of eight synthetic test tempi.
 
 On synthetic onset trains with 3+3+2+2+2 grouping, across 33 distinct tempi:
@@ -82,11 +84,12 @@ established from performance practice (see §5 on the status of these ranges):
 | seguiriya | 60–100 |
 
 For each recording, the multiple of the reported tempo that falls inside its
-palo's range was identified:
+palo's range was identified (×1, ×2, ×1/2, ×3/2, ×2/3, ×3 or ×1/3; when more
+than one fits, the one closest to the centre of the range):
 
 | palo | ×1 (correct) | correction required |
 |---|---|---|
-| alegrías | 10/10 | — |
+| alegrías | 10/10 | none |
 | bulerías | 0/10 | ×2 (3), ×3/2 (7) |
 | soleares | 0/10 | ×1/2 (4), ×2/3 (6) |
 | seguiriyas | 2/10 | ×2/3 (8) |
@@ -143,9 +146,9 @@ is the obvious next check.
 ## 6. Implications
 
 For the classifier, the practical conclusion is that reported BPM should not be
-used as a primary rhythmic descriptor for flamenco. A cycle-period estimate —
+used as a primary rhythmic descriptor for flamenco. A cycle-period estimate,
 measured by autocorrelation at long lags, where the internal irregularity of
-the 3+3+2+2+2 grouping averages out — is both more robust and the musically
+the 3+3+2+2+2 grouping averages out, is both more robust and the musically
 appropriate quantity, since flamenco is counted in compases rather than beats.
 
 For a representation of the accent pattern, a 12-position energy vector
@@ -153,7 +156,7 @@ For a representation of the accent pattern, a 12-position energy vector
 it requires knowing where the cycle begins, which is unresolved. Taking the
 magnitude of its discrete Fourier transform, or its circular autocorrelation,
 yields a rotation-invariant descriptor that encodes the accent pattern without
-the phase anchor — and incidentally makes the representation independent of
+the phase anchor, and also makes the representation independent of
 which convention an annotator uses to number the beats, a known source of
 disagreement in the seguiriya.
 
@@ -165,4 +168,6 @@ invert the relations the analysis was meant to measure.
 ---
 
 *Data: cante100 (corpusCOFLA), 40 recordings, four palos, ten each.
-Analysis code and reproduction scripts: `flamenco-classifier` repository.*
+Sections 3 and 4 can be reproduced from `cante100_features_v3.csv` with
+`docs/tempo_metrical_level.py`. The sub-bin interpolation and the synthetic
+onset trains of section 2 are not yet in the repository.*

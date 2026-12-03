@@ -13,7 +13,7 @@ Objetivo de este prototipo (no es aun el pipeline final):
   4. Imprimir un diagnostico visual, no una clasificacion automatica.
      Este paso es para VALIDAR el metodo antes de escalarlo a 100 tracks.
 
-Requiere: librosa, numpy  (pip install librosa --break-system-packages)
+Requiere: librosa, numpy.
 """
 
 import os
@@ -21,7 +21,7 @@ import glob
 import numpy as np
 import librosa
 
-from palo_templates import PALO_TEMPLATES  # el diccionario que ya construimos
+from palo_templates import PALO_TEMPLATES
 
 
 # ---------------------------------------------------------------------
@@ -47,10 +47,8 @@ def find_audio_file(folder, keywords, extensions=(".wav", ".mp3", ".flac", ".m4a
 # 2 y 3. Beat-tracking + croma por pulso
 # ---------------------------------------------------------------------
 def estimate_tonic_pitch_class(chroma):
-    """Placeholder simple: pitch class con mas energia acumulada.
-    SI YA TIENES una funcion de deteccion de tonica en flamenco.py
-    (la que usas para las relative chroma profiles), sustituye esta
-    por esa -- no tiene sentido mantener dos versiones distintas."""
+    """Estimacion simple: la clase de altura con mas energia acumulada.
+    Es el mismo criterio que _detect_tonica() en flamenco.py."""
     return int(np.argmax(chroma.sum(axis=1)))
 
 
@@ -74,10 +72,10 @@ def analyze_track(audio_path, sr=22050):
     # ~X segundos por ciclo, cuantos ciclos de 12 caben en n_beats?
     ciclos_aprox = n_beats / 12
     print(f"Eso equivaldria a ~{ciclos_aprox:.1f} ciclos de 12 pulsos "
-          f"-- revisa si tiene sentido para la duracion del track "
+          f"; comparar con la duracion del track "
           f"({duration:.1f}s). Si el numero de pulsos por segundo es "
-          f"muy alto o muy bajo comparado con lo que esperarias al "
-          f"escuchar el track, es señal de que librosa esta detectando "
+          f"muy alto o muy bajo comparado con lo que se oye en el "
+          f"track, librosa esta detectando "
           f"un pulso mas fino o mas grueso que el pulso flamenco real.")
 
     # --- Croma por pulso detectado ---
@@ -87,7 +85,7 @@ def analyze_track(audio_path, sr=22050):
 
     tonic_pc = estimate_tonic_pitch_class(chroma)
     pitch_names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-    print(f"\nTonica estimada (placeholder): {pitch_names[tonic_pc]}")
+    print(f"\nTonica estimada: {pitch_names[tonic_pc]}")
 
     print("\nGrado dominante por pulso detectado (relativo a la tonica estimada):")
     print("pulso_idx | tiempo(s) | grado_cromatico")
@@ -125,14 +123,11 @@ def compare_to_template(result, palo="soleá"):
         print(f"Tension esperada en pulso {tension_beat} (grado {tension_degree})")
     if resolution_beat is not None:
         print(f"Reposo esperado en pulso {resolution_beat} (grado {resolution_degree})")
-    print("\nEsto todavia NO es una comparacion automatica -- es para que "
-          "revises a ojo si el grado detectado en las posiciones 3 y 10 "
-          "(dentro de cada ciclo hipotetico de 12) se parece a lo esperado. "
-          "Si no cuadra, antes de tocar el codigo hay que revisar el "
-          "supuesto mas fragil de todos: que el pulso 0 detectado por "
-          "librosa coincide con el pulso 1 flamenco. Puede que haga falta "
-          "anotar a mano el primer pulso de al menos un ciclo para anclar "
-          "el conteo.")
+    print("\nComparacion orientativa, no automatica: se revisa a ojo si el "
+          "grado detectado en las posiciones 3 y 10 de cada ciclo hipotetico "
+          "de 12 se parece a lo esperado. El supuesto mas fragil es que el "
+          "pulso 0 de librosa coincida con el pulso 1 flamenco; para anclar "
+          "el conteo hay que anotar a mano el primer pulso de al menos un ciclo.")
 
 def extract_positional_features(result, palo_template, offset_beats=-2):
     """

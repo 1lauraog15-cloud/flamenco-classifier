@@ -9,8 +9,8 @@ Convención de indexado bajo test:
     pos_en_ciclo = ((i - offset_beats) % cycle_length) + 1
 
 Con el `offset_beats=-2` usado en producción, el beat 0 de librosa cae en la
-posición 3 del compás. El desplazamiento real depende de la grabación —
-librosa no alinea su beat 0 con el pulso 1 flamenco — pero la aritmética del
+posición 3 del compás. El desplazamiento real depende de la grabación
+(librosa no alinea su beat 0 con el pulso 1 flamenco), pero la aritmética del
 mapeo sí debe ser estable, y es lo que se fija aquí.
 """
 
@@ -95,7 +95,7 @@ def test_entropia_es_casi_nula_cuando_cada_acento_repite_un_solo_grado():
 def test_una_secuencia_periodica_con_el_compas_tiene_entropia_nula():
     # Caso límite con sentido musical: si el grado depende solo de la posición
     # en el ciclo, cada posición de acento ve siempre el mismo grado y la
-    # entropía armónica es 0. Es el comportamiento buscado — la feature mide
+    # entropía armónica es 0. Es el comportamiento buscado: la feature mide
     # variabilidad *dentro de* una posición métrica, no variedad global.
     periodico = [i % 12 for i in range(48)]
     feats = extract_positional_features(periodico, SOLEA, offset_beats=OFFSET)

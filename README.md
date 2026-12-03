@@ -2,9 +2,7 @@
 
 [![tests](https://github.com/1lauraog15-cloud/flamenco-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/1lauraog15-cloud/flamenco-classifier/actions/workflows/tests.yml)
 
-Automatic flamenco *palo* (style) classifier from audio, based on acoustic features with explicit musicological grounding (Phrygian mode, Andalusian cadence, position of the metric close within the 12-beat compás).
-
-Built as a portfolio project during a transition from professional performer (classical and flamenco piano) to Data Science/ML, with a focus on computational Music Information Retrieval (MIR) research.
+Classification of flamenco *palos* from audio, with features based on flamenco theory: the Phrygian mode, the Andalusian cadence and the position of harmonic events within the 12-beat compás.
 
 **Live app:** [flamenco-palo-classifier.streamlit.app](https://flamenco-palo-classifier.streamlit.app/)
 
@@ -12,44 +10,59 @@ Built as a portfolio project during a transition from professional performer (cl
 
 ## What it does
 
-Given an audio file (MP3/WAV), the model predicts which of these four palos it belongs to:
+Given an audio file (MP3 or WAV), the model predicts one of four palos:
 
 **soleares · seguiriyas · bulerías · alegrías**
 
-These four were chosen because they share the 12-beat flamenco compás but differ in accentuation, mode, and the position of the metric close — allowing isolation of rhythmic-structural features specific to each, rather than relying only on timbre or global tempo.
+The four are built on a 12-beat cycle and differ in mode, tempo, where the accents fall and where the cycle starts. Soleares and alegrías share the compás but not the mode; soleares, seguiriyas and bulerías share the Phrygian mode but not the rhythm. This makes it possible to ask which of these differences an audio model can capture.
 
-Classification is based on guitar/compás rather than vocal melody: each palo's basic compás pattern is musicologically "immediately identifiable," while a melody-by-melody approach is PhD-level scope, not portfolio scope.
+The model works on the whole recording (voice and guitar together). A note-by-note analysis of the sung melody is a different and much larger problem.
 
 ---
 
-## Musicological grounding → features
+## Features
 
-| Musicological concept | Feature |
+| Musical concept | Feature |
 |---|---|
 | Phrygian mode / Andalusian cadence | `bII_energy`, `ratio_mayor_menor` |
-| Mixolydian mode (alegrías, major mode) | `bVII_energy` |
-| Position of the metric close in the 12-beat cycle | `freq_tonica_pos10`, `freq_bII_pos3` |
-| Harmonic tension by accent position | `harmonic_entropy_mean` |
-| Rhythm / compás (proxy) | `tempo_bpm` — strongest single discriminating feature |
+| Mixolydian colour (alegrías, major mode) | `bVII_energy` |
+| Harmonic degree at given positions of the 12-beat cycle | `freq_tonica_pos10`, `freq_bII_pos3` |
+| Harmonic variety at the accented positions | `harmonic_entropy_mean` |
+| Tempo | `tempo_bpm` |
 
-Also included: chroma profile relative to the tonic (12 dim), F0 (median, range, std via `pyin`), MFCCs 1–13, spectral centroid, rolloff, ZCR, RMS.
+Also included: chroma profile relative to the tonic (12 values), F0 (median, range and standard deviation, with `pyin`), MFCCs 1–13, spectral centroid, rolloff, zero-crossing rate and RMS. The model uses 47 features in total.
 
-Positional features are computed over the 12-beat cycle (`offset_beats=-2`) using each palo's rhythmic template as reference (`palo_templates.py`). Librosa's beat 0 does not reliably align with the flamenco pulse 1, so the position of the first real accent requires manual annotation before template comparison is meaningful.
+The positional features place each detected beat in the 12-beat cycle (`offset_beats=-2`, with the templates in `palo_templates.py`). This assumes that every recording starts on the same beat of the compás, which is not true: librosa's beat 0 has no relation to beat 1 of the flamenco count. Fixing this needs manual annotation (see below).
 
 ---
 
 ## Results
 
-| Model | CV F1-macro | Std |
+40 recordings from cante100, 10 per palo, 5-fold stratified cross-validation. Chance F1-macro is 0.25.
+
+| Model | CV F1-macro | Std across folds |
 |---|---|---|
-| Random Forest (v2 features) | 0.662 | ±0.147 |
-| **Random Forest (v3, deployed)** | **0.645** | **±0.115** |
+| Random Forest, without positional features (44) | 0.662 | ±0.147 |
+| **Random Forest, all 47 features (deployed)** | **0.645** | **±0.115** |
 | Gradient Boosting | 0.61 | ±0.22 |
 | SVM (RBF) | 0.58 | ±0.16 |
 
-The deployed model uses v3 features (adding three positional beat-cycle features derived from the 12-beat compás). These do not improve mean F1-macro over v2, but reduce cross-validation variance (±0.115 vs ±0.147), suggesting mild regularisation rather than added discriminative power on their own. This is likely due to beat-tracking offset uncertainty and guitar/vocal chroma contamination — both discussed in the notebook (§4.4). Manual per-track beat annotation is a natural next step to properly test the positional hypothesis.
+These numbers come from one split (seed 42). Repeating the cross-validation with 20 different splits gives a mean of **0.61** (range 0.49–0.68) for the deployed model. Keeping each singer inside one fold gives 0.63, so the score does not depend on the same voice being in training and test.
 
-Random Forest outperforms Gradient Boosting and SVM regardless of feature set. Seguiriyas and bulerías are the best-classified palos; soleares is the weakest class (shares Phrygian mode with seguiriyas and 12-beat compás with bulerías/alegrías). Predictions below 0.4 confidence are flagged as "uncertain" rather than forced into a class.
+What the results show:
+
+- **The positional features add nothing yet.** They rank 29th, 45th and 47th of 47 in importance, and adding them does not improve F1-macro. The model does not know where the cycle starts.
+- **Four features do most of the work:** the three mode features and tempo reach 0.66 on their own. Without tempo, the mode features fall to 0.31.
+- **Tempo matters, but it is measured at the wrong metrical level.** The automatic estimate is wrong in a way that is systematic by palo, so the model can still use it (see below).
+- **The errors are rhythmic, not modal.** 72% of the errors are among soleares, seguiriyas and bulerías, which share the Phrygian mode and differ mainly in rhythm. Alegrías, which shares the compás of soleares but not its mode, is rarely confused with it. Soleares is the weakest class.
+
+Predictions below 0.4 confidence are flagged as "uncertain" rather than forced into a class.
+
+---
+
+## Tempo estimation in flamenco
+
+While building the classifier I found that standard tempo estimation does not just add noise on flamenco: it changes the order of the palos, and reports bulerías as slower than soleá. The estimate is pulled towards 120 BPM, and because the compás mixes groups of three and two beats (3+3+2+2+2), it often locks onto a pulse 3/2 or 2/3 of the real one. The working note is in [`docs/tempo_estimation_flamenco.md`](docs/tempo_estimation_flamenco.md). The protocol to test it on hand-annotated beats, fixed before annotation, is in [`annotations/ANNOTATION_PROTOCOL.md`](annotations/ANNOTATION_PROTOCOL.md).
 
 ---
 
@@ -57,25 +70,22 @@ Random Forest outperforms Gradient Boosting and SVM regardless of feature set. S
 
 | File | Description |
 |---|---|
-| `app.py` | Streamlit app — upload an audio file, get predicted palo + probabilities |
-| `flamenco.py` | Feature extraction pipeline from raw audio |
-| `palo_templates.py` | Rhythmic/harmonic templates per palo (compás, accents, harmony) |
-| `positional_beat_prototype.py` | Beat-tracking prototype positioned within the 12-beat cycle |
-| `flamenco_classifier.ipynb` | Development notebook: extraction → EDA → training → evaluation |
+| `app.py` | Streamlit app: upload an audio file, get the predicted palo and the probabilities |
+| `flamenco.py` | Feature extraction from audio, per track or in 30-second windows |
+| `palo_templates.py` | Compás and harmony templates per palo (accents, cadences, typical degrees) |
+| `positional_beat_prototype.py` | Prototype that places detected beats in the 12-beat cycle, used to design the positional features |
+| `flamenco_classifier.ipynb` | Notebook: exploration, training, evaluation and windowed analysis |
 | `flamenco_classifier_v3.joblib` | Trained pipeline (StandardScaler + Random Forest) |
-| `cante100_features_v3.csv` | Extracted features for the full corpus (100 tracks × 60 columns) — used during the exploratory phase |
+| `cante100_features_v3.csv` | Extracted features for the 100 cante100 tracks (60 columns) |
+| `docs/` | Working note on tempo estimation, and `tempo_metrical_level.py`, which reproduces its tables |
+| `annotations/` | Beat and downbeat annotation protocol |
 | `tests/` | Test suite (see below) |
-| `.github/workflows/tests.yml` | CI: lint + tests on Python 3.11 and 3.12 |
-| `requirements-dev.txt` | Development/CI dependencies (not installed on deploy) |
 
 ---
 
-## Datasets
+## Data
 
-- **TONAS** — a cappella cantes, used for the training set of the 4 target palos.
-- **[cante100](https://mtg.upf.edu/research/datasets/cante100)** (Music Technology Group, UPF) — 100 recordings, 10 palo families. Used during the exploratory feature-design phase across the full corpus, before narrowing the problem to the 4 target palos; the included CSV reflects that initial exploration.
-
-Only TONAS audio is kept locally for development; no audio is distributed in this repository (see `.gitignore`).
+[cante100](https://mtg.upf.edu/research/datasets/cante100) (Music Technology Group, Universitat Pompeu Fabra): 100 recordings of flamenco cante with guitar, from 10 palo families. The classifier uses the 40 recordings of the four target palos; the other 60 were used while designing the features. No audio is included in this repository.
 
 ---
 
@@ -85,12 +95,13 @@ Only TONAS audio is kept locally for development; no audio is distributed in thi
 pip install -r requirements.txt
 ```
 
-Extract features from your own audio:
+Extract features from the audio (the audio folder is set in `flamenco.py`):
 ```bash
-python flamenco.py
+python flamenco.py              # one row per track
+python flamenco.py --windowed   # one row per 30-second window
 ```
 
-Run the prediction app:
+Run the app:
 ```bash
 streamlit run app.py
 ```
@@ -102,27 +113,20 @@ streamlit run app.py
 ```bash
 pip install -r requirements-dev.txt
 pytest                    # full suite
-pytest -m "not slow"      # skip the audio-processing test (~1s total)
+pytest -m "not slow"      # skip the audio-processing test
 ```
 
-The suite runs on every push and pull request against `main`, on Python 3.11 and 3.12.
+The tests run on every push and pull request to `main`, on Python 3.11 and 3.12. They check:
 
-What is covered, and why:
+- that file names are mapped to the right palo, including the spelling errors in the dataset (`buleria`, `buerias`, `malagenasgranainas`);
+- the arithmetic of the positions in the 12-beat cycle, with synthetic sequences;
+- the structure of the palo templates (required fields, accents between 1 and 12);
+- that the saved model loads, has the four classes, and expects exactly the features that `flamenco.py` produces and the labels that `app.py` shows.
 
-| Area | What it checks |
-|---|---|
-| `test_parse_label.py` | Filename → palo label, including the dataset's known spelling errors (`buleria`, `buerias`, `malagenasgranainas`). Locks the normalisation map so an edit can't silently change the class distribution. |
-| `test_positional_features.py` | The 12-beat cycle arithmetic — the off-by-one risk in `freq_tonica_pos10` / `freq_bII_pos3`. Uses synthetic degree sequences, no audio. |
-| `test_palo_templates.py` | Structural contract of the hand-written musicological templates: required keys, accents within 1–12, no duplicates, `perceptual_downbeat` is an actual accent. |
-| `test_model_artifact.py` | The serialised pipeline loads, exposes the 4 expected classes, and `predict_proba` returns a valid distribution. |
-| *(same file)* | **Cross-module consistency:** the model's `feature_cols` match what `flamenco.py` produces, and `PALO_LABELS` in `app.py` covers exactly the model's classes. This is the realistic production failure mode — adding a feature to the extractor and deploying against a model trained without it. |
-
-What is deliberately **not** covered: model performance. Accuracy and F1 belong to cross-validation in the notebook, not to a pass/fail gate — a threshold test here would either be so loose it's meaningless or so tight it fails on a legitimate retrain. The templates' musicological *content* is likewise not asserted; that is domain judgement, not something CI can adjudicate.
-
-Linting is limited to hard errors (`E9,F63,F7,F82`: broken syntax, undefined names, invalid comparisons). Style rules are not enforced.
+Model accuracy is not tested here; it is measured with cross-validation in the notebook.
 
 ---
 
 ## Author
 
-Laura Ortega — professional pianist (classical and flamenco), transitioning to Data Science/AI. Master's in flamenco (ESMUC), Cambridge Data Science Career Accelerator.
+Laura Ortega, pianist (classical and flamenco). Master's in flamenco performance (ESMUC).

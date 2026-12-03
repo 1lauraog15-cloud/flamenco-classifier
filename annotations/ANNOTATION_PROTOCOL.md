@@ -1,10 +1,10 @@
-# Beat and downbeat annotation protocol — cante100 subset
+# Beat and downbeat annotation protocol: cante100 subset
 
 **Purpose.** Produce per-recording ground truth for pulse rate and cycle phase,
 so that automatic tempo estimates can be evaluated against measured values
 rather than against expected ranges per palo.
 
-**Annotator.** Laura Ortega — professional flamenco and classical pianist,
+**Annotator.** Laura Ortega, professional flamenco and classical pianist,
 MA Advanced Flamenco Studies (ESMUC). Single annotator; self-consistency is
 measured as described in §6.
 
@@ -40,8 +40,8 @@ leaves the set because of how its automatic estimate behaved.
 
 Two layers per recording:
 
-- **beats** — every pulse of the compás within the annotated excerpt.
-- **downbeats** — the position felt as the start of each 12-beat cycle.
+- **beats**: every pulse of the compás within the annotated excerpt.
+- **downbeats**: the position felt as the start of each 12-beat cycle.
 
 The two are annotated in the same session, on the same excerpt, as separate
 Time Instants layers.
@@ -109,7 +109,7 @@ decision non-obvious).
 
 ## 6. Self-consistency
 
-Five of the 21 recordings — selected at random with a recorded seed — are
+Five of the 21 recordings, selected at random with a recorded seed, are
 annotated a second time, no sooner than two weeks after the first pass and
 without consulting it. The two passes are compared on:
 
