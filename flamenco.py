@@ -398,7 +398,7 @@ def _pilot_report(df, feat_cols, n_pilot):
                 tid_label = f"{tid} [{label}, {n_wins}w]"
                 print(f"  {tid_label:<45} {feat:<22} {v3_val:>9.3f}  {win_mean:>9.3f}  {delta:>+7.1f}%")
     except FileNotFoundError:
-        print("  (cante100_features_v3.csv no encontrado — sin comparación)")
+        print("  (cante100_features_v3.csv no encontrado; sin comparación)")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 # Dependencias solo de desarrollo/CI. No se instalan en el despliegue (Procfile
-# usa requirements.txt), para no engordar la imagen de Railway.
+# usa requirements.txt), para no engordar el entorno de despliegue.
 -r requirements.txt
 
 pytest==8.4.2
