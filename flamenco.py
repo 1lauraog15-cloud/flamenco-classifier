@@ -54,13 +54,9 @@ LABEL_MAP = {
 TARGET_4     = {"soleares", "seguiriyas", "bulerias", "alegrias"}
 PITCH_NAMES  = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
-LABEL_TO_TEMPLATE = {
-    "soleares":   "soleá",
-    "seguiriyas": "seguiriya",
-    "bulerias":   "bulería",
-    "alegrias":   "alegrías",
-}
-FALLBACK_TEMPLATE = "soleá"
+# Same template for every track: at prediction time the palo is unknown, so
+# choosing it from the label would leak the label into the features.
+EXTRACTION_TEMPLATE = PALO_TEMPLATES["soleá"]
 
 
 def parse_label(filename):
@@ -262,9 +258,7 @@ def main():
         fname = os.path.basename(path)
         label = parse_label(fname)
         try:
-            template_key  = LABEL_TO_TEMPLATE.get(label, FALLBACK_TEMPLATE)
-            palo_template = PALO_TEMPLATES[template_key]
-            feats              = extract_features(path, palo_template=palo_template)
+            feats              = extract_features(path, palo_template=EXTRACTION_TEMPLATE)
             feats["filename"]  = fname
             feats["label"]     = label
             feats["label_4class"] = label if label in TARGET_4 else "other"
@@ -320,9 +314,7 @@ def main_windowed(window_sec=WINDOW_SEC, hop_sec=HOP_SEC, pilot=False, n_pilot=3
         fname    = os.path.basename(path)
         track_id = os.path.splitext(fname)[0]
         try:
-            template_key  = LABEL_TO_TEMPLATE.get(label, FALLBACK_TEMPLATE)
-            palo_template = PALO_TEMPLATES[template_key]
-            windows       = extract_windowed_features(path, window_sec, hop_sec, palo_template)
+            windows       = extract_windowed_features(path, window_sec, hop_sec, EXTRACTION_TEMPLATE)
             for w in windows:
                 w["track_id"]     = track_id
                 w["filename"]     = fname

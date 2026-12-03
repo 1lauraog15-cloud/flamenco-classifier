@@ -85,7 +85,7 @@ While building the classifier I found that standard tempo estimation does not ju
 
 ## Data
 
-[cante100](https://mtg.upf.edu/research/datasets/cante100) (Music Technology Group, Universitat Pompeu Fabra): 100 recordings of flamenco cante with guitar, from 10 palo families. The classifier uses the 40 recordings of the four target palos; the other 60 were used while designing the features. No audio is included in this repository.
+[cante100](https://zenodo.org/record/1322542) (Music Technology Group, Universitat Pompeu Fabra): 100 recordings of flamenco cante with guitar, from 10 palo families. The classifier uses the 40 recordings of the four target palos; the other 60 were used while designing the features. No audio is included in this repository.
 
 ---
 

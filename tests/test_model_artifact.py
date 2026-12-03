@@ -195,8 +195,7 @@ def test_extract_features_produce_todas_las_columnas_del_modelo(modelo, tmp_path
     resultante encaja con el modelo sin columnas faltantes.
     """
     soundfile = pytest.importorskip("soundfile")
-    from flamenco import extract_features
-    from palo_templates import PALO_TEMPLATES
+    from flamenco import EXTRACTION_TEMPLATE, extract_features
 
     sr, dur = 22050, 4.0
     t = np.linspace(0, dur, int(sr * dur), endpoint=False)
@@ -208,7 +207,7 @@ def test_extract_features_produce_todas_las_columnas_del_modelo(modelo, tmp_path
     ruta = tmp_path / "sintetico.wav"
     soundfile.write(ruta, señal.astype(np.float32), sr)
 
-    feats = extract_features(str(ruta), palo_template=PALO_TEMPLATES["soleá"])
+    feats = extract_features(str(ruta), palo_template=EXTRACTION_TEMPLATE)
 
     faltan = set(modelo["feature_cols"]) - set(feats)
     assert not faltan, f"extract_features no devolvió: {sorted(faltan)}"
