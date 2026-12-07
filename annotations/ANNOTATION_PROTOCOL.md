@@ -4,12 +4,18 @@
 so that automatic tempo estimates can be evaluated against measured values
 rather than against expected ranges per palo.
 
-**Annotator.** Laura Ortega, professional flamenco and classical pianist,
-MA Advanced Flamenco Studies (ESMUC). Single annotator; self-consistency is
+**Annotator.** Laura Ortega, professional flamenco and classical pianist;
+Máster en Interpretación Avanzada de Flamenco (Master's in Advanced Flamenco
+Performance), ESMUC. Single annotator; self-consistency is
 measured as described in §6.
 
 **Status.** Protocol fixed before annotation begins. Any deviation is recorded
 in `annotation_log.csv` rather than applied silently.
+
+Sections 1–8 are as committed on 14 October 2026, before annotation began,
+apart from punctuation changes on 3 December 2026 (see the history of this
+file). Section 9 records the changes made during the
+first pass.
 
 ---
 
@@ -185,8 +191,11 @@ Per-recording details are in `annotation_log.csv`.
 7. **Repeated passes.** Recordings 029, 032 and 038 were annotated again in full
    during the first pass, and the second version replaces the first. In 041, 042
    and 046 the downbeats layer was tapped again in a later session over the
-   same excerpt, because the first export duplicated the beats layer. The raw
-   exports, including replaced versions, are in `raw/`.
+   same excerpt, because the first export duplicated the beats layer. `raw/`
+   holds the exports used, and the replaced passes of 032 and 038; the replaced
+   pass of 029 and the duplicated downbeat exports of 041, 042 and 046 were
+   overwritten and are not kept. `rebuild_annotations.py` lists which raw
+   files and options produce each cleaned file.
 8. **Track 027 is not annotated.** It was included only as the single example of
    *bulerías por soleá*, a possible fifth class; that class has been dropped.
    The study has 20 recordings, and the self-consistency check of §6 draws five
@@ -197,3 +206,15 @@ Per-recording details are in `annotation_log.csv`.
 10. **Exposure to first-pass values.** During cleaning, the annotator saw the
     tempo measured for each recording. The second pass takes place at least two
     weeks later, which is the protection §6 relies on.
+11. **Second-pass draw.** The first draw (five of the 20 at random) contained
+    no bulería and three recordings already annotated twice during the first
+    pass. It was replaced, before the second pass began and without the
+    annotator seeing it, by one recording per palo plus one drawn from the
+    remaining fifteen (`draw_second_pass.py`, seed 20261207).
+12. **Self-consistency measures.** For seguiriyas, which have no beats layer,
+    tempo agreement (§6) is measured on the base cycle defined in the working
+    note, §3, instead of the median inter-beat interval.
+13. **Dispersion (§7).** The coefficient of variation of the inter-beat
+    interval is reported for every recording with a beats layer
+    (`analysis/tempo_vs_annotations.csv`). No threshold for flagging was fixed
+    in advance, and none is applied; the values lie between 0.055 and 0.087.
