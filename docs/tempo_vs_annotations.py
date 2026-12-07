@@ -55,6 +55,7 @@ def main():
     feats = pd.read_csv(CSV)
     feats["stem"] = feats["filename"].str.removesuffix(".mp3")
     log = pd.read_csv(os.path.join(ANN, "annotation_log.csv"), dtype={"track_id": str})
+    log = log[log["excerpt_start"].notna()]  # rows logged as not annotated
     annotated = feats[feats["stem"].str[:3].isin(log["track_id"])]
 
     rows = []

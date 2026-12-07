@@ -53,7 +53,7 @@ What the results show:
 
 - **The positional features add nothing yet.** They rank 29th, 45th and 47th of 47 in importance, and adding them does not improve F1-macro. The model does not know where the cycle starts.
 - **Four features do most of the work:** the three mode features and tempo reach 0.66 on their own. Without tempo, the mode features fall to 0.31.
-- **Tempo matters, but it is measured at the wrong metrical level.** The automatic estimate is wrong in a way that is systematic by palo, so the model can still use it (see below).
+- **Tempo matters, but it is measured at the wrong metrical level.** The automatic estimate is right for soleares and alegrías and half the real pulse for bulerías and seguiriyas. The error is systematic by palo, so the model can still use it (see below).
 - **The errors are rhythmic, not modal.** 72% of the errors are among soleares, seguiriyas and bulerías, which share the Phrygian mode and differ mainly in rhythm. Alegrías, which shares the compás of soleares but not its mode, is rarely confused with it. Soleares is the weakest class.
 
 Predictions below 0.4 confidence are flagged as "uncertain" rather than forced into a class.
@@ -62,7 +62,9 @@ Predictions below 0.4 confidence are flagged as "uncertain" rather than forced i
 
 ## Tempo estimation in flamenco
 
-While building the classifier I found that standard tempo estimation does not just add noise on flamenco: it changes the order of the palos, and reports bulerías as slower than soleá. The estimate is pulled towards 120 BPM, and because the compás mixes groups of three and two beats (3+3+2+2+2), it often locks onto a pulse 3/2 or 2/3 of the real one. The working note is in [`docs/tempo_estimation_flamenco.md`](docs/tempo_estimation_flamenco.md). The protocol to test it on hand-annotated beats, fixed before annotation, is in [`annotations/ANNOTATION_PROTOCOL.md`](annotations/ANNOTATION_PROTOCOL.md).
+While building the classifier I found that standard tempo estimation does not just add noise on flamenco: it changes the order of the palos. I annotated the beats of 20 recordings by hand, five per palo, to measure it. On soleares and alegrías, librosa's estimate matches the annotated pulse within 3.4%. On bulerías it is half the annotated pulse in all five recordings, and on seguiriyas close to half. As a result, the two palos with the fastest pulse (bulerías, 247 BPM; seguiriyas, 207) come out as the two slowest (123 and 112 BPM).
+
+The working note is in [`docs/tempo_estimation_flamenco.md`](docs/tempo_estimation_flamenco.md). The annotations, the protocol fixed before annotating, and a log of every correction are in [`annotations/`](annotations/).
 
 ---
 
@@ -77,8 +79,8 @@ While building the classifier I found that standard tempo estimation does not ju
 | `flamenco_classifier.ipynb` | Notebook: exploration, training, evaluation and windowed analysis |
 | `flamenco_classifier_v3.joblib` | Trained pipeline (StandardScaler + Random Forest) |
 | `cante100_features_v3.csv` | Extracted features for the 100 cante100 tracks (60 columns) |
-| `docs/` | Working note on tempo estimation, and `tempo_metrical_level.py`, which reproduces its tables |
-| `annotations/` | Beat and downbeat annotation protocol |
+| `docs/` | Working note on tempo estimation; `tempo_vs_annotations.py` and `tempo_metrical_level.py` reproduce its tables |
+| `annotations/` | Hand annotations of beats and downbeats for 20 recordings (raw exports and cleaned files), annotation protocol, log and cleaning script |
 | `tests/` | Test suite (see below) |
 
 ---

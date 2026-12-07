@@ -150,3 +150,50 @@ error in BPM, and the distribution of metrical-level factors (×1, ×2, ×1/2,
   whole performance.
 - **Twenty-one recordings.** Sufficient to quantify a systematic effect,
   insufficient for per-palo statistics with narrow confidence intervals.
+
+## 9. Changes made during the first pass (6–7 December 2026)
+
+Sections 1–8 are left as fixed before annotation. The changes below were made
+while annotating, for the reasons given, and apply to the whole first pass.
+Per-recording details are in `annotation_log.csv`.
+
+1. **Downbeats are snapped to the nearest beat** instead of being corrected
+   visually against onsets (§4, step 5). Each downbeat is moved to the nearest
+   instant of the beats layer by `clean_annotations.py`, so the two layers share
+   one time grid. Downbeat phase is therefore measured relative to the beat grid,
+   and carries the same tapping latency as the beats.
+2. **Downbeat reference.** Soleares and alegrías: pulse 3 of the 12-beat cycle.
+   Bulerías: pulse 6 of each group of six (counted 5–10, accents on 6 and 8),
+   once per half-cycle rather than once per cycle, because melody and harmony do
+   not align consistently with groups of twelve; the phase of the 12-beat cycle
+   is left undetermined.
+3. **Seguiriyas: downbeats only.** The singer lengthens notes at will and the
+   guitar waits for the resolution before closing the compás, so the five
+   supports cannot be tapped at regular intervals. Only the start of each cycle
+   (pulse 8 of the 12-count) is tapped. Long cycles are stretched cycles, not
+   missing taps. The pulse is derived from the base cycle (see the working note,
+   §3).
+4. **Excerpt start.** The excerpt begins at the first passage where the guitar
+   keeps compás under the cante; guitar-only introductions are not used.
+5. **Excerpt length.** Taps beyond 60 s from the first beat are discarded by the
+   cleaning script.
+6. **Tap corrections.** The keyboard sometimes registered taps late or not at
+   all. Misregistered beats were corrected by hand in Sonic Visualiser during
+   annotation. In the exported files, double taps (closer than 0.1 s) are
+   removed, and a gap of about two beats (1.7–2.3 times the median interval) is
+   treated as a missed tap and filled at its midpoint.
+7. **Repeated passes.** Recordings 029, 032 and 038 were annotated again in full
+   during the first pass, and the second version replaces the first. In 041, 042
+   and 046 the downbeats layer was tapped again in a later session over the
+   same excerpt, because the first export duplicated the beats layer. The raw
+   exports, including replaced versions, are in `raw/`.
+8. **Track 027 is not annotated.** It was included only as the single example of
+   *bulerías por soleá*, a possible fifth class; that class has been dropped.
+   The study has 20 recordings, and the self-consistency check of §6 draws five
+   of them (`second_pass.csv`).
+9. **Labels.** Some recordings labelled *alegrías* in cante100 are other cantiñas
+   (*mirabrás* among them). They share the compás and are annotated the same
+   way; the labels are kept as in cante100.
+10. **Exposure to first-pass values.** During cleaning, the annotator saw the
+    tempo measured for each recording. The second pass takes place at least two
+    weeks later, which is the protection §6 relies on.

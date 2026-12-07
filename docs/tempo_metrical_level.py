@@ -1,9 +1,14 @@
-"""Reproduce sections 3 and 4 of docs/tempo_estimation_flamenco.md.
+"""Reproduce sections 2 and 5 of docs/tempo_estimation_flamenco.md.
 
-Reads the tempo estimated by librosa for each recording (tempo_bpm in
-cante100_features_v3.csv) and finds the multiple (x1, x2, x1/2, x3/2, x2/3,
-x3, x1/3) that brings it inside the expected pulse range of its palo. When
-several multiples fit, the one closest to the centre of the range is taken.
+Section 2: number of distinct values of tempo_bpm over the 100 recordings.
+
+Section 5: the range-based method. For each of the 40 recordings of the four
+target palos, the multiple of librosa's estimate (tempo_bpm in
+cante100_features_v3.csv) that falls inside the reference pulse range of its
+palo (x1, x2, x1/2, x3/2, x2/3, x3, x1/3). When several multiples fit, the one
+closest to the centre of the range is taken. Section 5 of the note compares
+this with the factors measured against the manual annotations
+(docs/tempo_vs_annotations.py).
 
     python docs/tempo_metrical_level.py
 """
@@ -12,17 +17,17 @@ import os
 
 import numpy as np
 import pandas as pd
-from scipy.stats import mannwhitneyu, spearmanr
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CSV = os.path.join(REPO_ROOT, "cante100_features_v3.csv")
 
-# Expected pulse per palo (BPM), from performance practice
+# Reference pulse ranges (BPM, pulses of the 12-beat compás) used in flamenco
+# teaching practice; approximate. Bulerías is given as "180-240+"; 240 is used.
 RANGES = {
-    "soleares":   (65, 100),
-    "seguiriyas": (60, 100),
-    "bulerias":   (170, 260),
-    "alegrias":   (130, 180),
+    "soleares":   (70, 120),
+    "alegrias":   (130, 170),
+    "seguiriyas": (130, 190),
+    "bulerias":   (180, 240),
 }
 FACTORS = {"x1": 1, "x2": 2, "x1/2": 1 / 2, "x3/2": 3 / 2, "x2/3": 2 / 3,
            "x3": 3, "x1/3": 1 / 3}
@@ -33,45 +38,28 @@ def correction(tempo, palo):
     centre = (lo + hi) / 2
     fits = {k: f for k, f in FACTORS.items() if lo <= tempo * f <= hi}
     if not fits:
-        return None, np.nan
+        return "none", np.nan
     name = min(fits, key=lambda k: abs(tempo * fits[k] - centre))
     return name, tempo * fits[name]
 
 
 def main():
     df = pd.read_csv(CSV)
-    t = df[df["label"].isin(RANGES)].copy()
-    fixed = [correction(r.tempo_bpm, r.label) for r in t.itertuples()]
-    t["factor"] = [f for f, _ in fixed]
-    t["pulse"] = [float(v) for _, v in fixed]
-
     print("Distinct tempo values over the 100 recordings:",
           df["tempo_bpm"].round(3).nunique())
 
-    print("\n3. Correction needed per palo")
+    t = df[df["label"].isin(RANGES)].copy()
+    t["factor"] = [correction(r.tempo_bpm, r.label)[0] for r in t.itertuples()]
+    t["fits_x1"] = [RANGES[r.label][0] <= r.tempo_bpm <= RANGES[r.label][1]
+                    for r in t.itertuples()]
+
+    print("\nRange-based correction per palo (40 recordings)")
     print(t.groupby("label")["factor"].value_counts().unstack(fill_value=0)
           .to_string())
-
-    print("\n4. Compression")
-    for name, col in [("musical pulse", "pulse"), ("estimator output", "tempo_bpm")]:
-        v = t[col]
-        print(f"  {name:17s} range {v.min():.0f}-{v.max():.0f} BPM, "
-              f"max/min {v.max() / v.min():.2f}, "
-              f"sd of log2 {np.log2(v).std(ddof=0):.3f}")
-    print(f"  geometric mean of the estimator output: "
-          f"{np.exp(np.log(t['tempo_bpm']).mean()):.1f} BPM")
-    rho, p = spearmanr(t["pulse"], t["tempo_bpm"])
-    print(f"  Spearman rho (musical pulse vs estimate) = {rho:.3f}, p = {p:.3f}")
-
-    print("\n   Median per palo (BPM)")
-    print(t.groupby("label")[["pulse", "tempo_bpm"]].median().round(0)
-          .rename(columns={"pulse": "musical", "tempo_bpm": "estimator"})
-          .to_string())
-
-    bul = t.loc[t["label"] == "bulerias", "tempo_bpm"]
-    sol = t.loc[t["label"] == "soleares", "tempo_bpm"]
-    print(f"\n5. Bulerías vs soleá on the raw estimates: Mann-Whitney "
-          f"p = {mannwhitneyu(bul, sol, alternative='two-sided').pvalue:.3f}")
+    print("\nRecordings whose estimate already lies inside the range")
+    print(t.groupby("label")["fits_x1"].sum().to_string())
+    print("\nRecordings that fit none of the factors")
+    print(t.loc[t["factor"] == "none", ["filename", "tempo_bpm"]].to_string(index=False))
 
 
 if __name__ == "__main__":
