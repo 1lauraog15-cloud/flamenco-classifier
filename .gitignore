@@ -1,4 +1,4 @@
-# Audio (demasiado pesado para git)
+# Audio (not distributed)
 cante100audio/
 data/audio/
 *.mp3
@@ -7,9 +7,10 @@ data/audio/
 *.ogg
 *.m4a
 
-# Versiones anteriores de features
+# Feature files regenerated from the audio and not distributed
 cante100_features.csv
 cante100_features_v2.csv
+cante100_features_windowed.csv
 
 # macOS
 .DS_Store

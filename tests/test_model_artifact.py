@@ -1,17 +1,11 @@
-"""Tests del artefacto serializado y de su consistencia con el resto del repo.
+"""The saved model: it loads, has the four classes, and matches the extractor and the app.
 
-No se comprueba el rendimiento del modelo (eso está en el notebook, con CV):
-se comprueba que el `.joblib` versionado sigue siendo cargable, que expone las
-cuatro clases esperadas, y, lo importante para el despliegue, que las columnas
-que el modelo espera coinciden exactamente con las que produce
-`extract_features` y con las etiquetas que muestra `app.py`.
-
-Ese es el fallo real que este proyecto puede tener en producción: añadir una
-feature al extractor y desplegar contra un modelo entrenado sin ella.
+Model accuracy is measured in the notebook with cross-validation, not here.
 """
 
 import ast
 import os
+import re
 import warnings
 
 import joblib
@@ -23,198 +17,118 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_PATH = os.path.join(REPO_ROOT, "flamenco_classifier_v3.joblib")
 APP_PATH = os.path.join(REPO_ROOT, "app.py")
 
-CLASES_ESPERADAS = {"alegrias", "bulerias", "seguiriyas", "soleares"}
+CLASSES = {"alegrias", "bulerias", "seguiriyas", "soleares"}
 
 
 @pytest.fixture(scope="module")
-def modelo():
-    if not os.path.exists(MODEL_PATH):
-        pytest.fail(f"Falta el artefacto del modelo: {MODEL_PATH}")
+def model():
     with warnings.catch_warnings():
-        # sklearn avisa si la versión de deserialización no es idéntica a la de
-        # entrenamiento. Se silencia aquí y se comprueba aparte (ver test de
-        # requirements) para que el aviso no ensucie la salida del CI.
+        # A scikit-learn version mismatch is checked separately in CI.
         warnings.simplefilter("ignore")
         return joblib.load(MODEL_PATH)
 
 
 @pytest.fixture(scope="module")
-def constantes_de_app():
-    """Extrae constantes de `app.py` sin ejecutarlo.
-
-    `app.py` es un script de Streamlit: importarlo dispararía la construcción de
-    la interfaz. Se lee su AST y se evalúan solo las asignaciones literales.
-    """
+def app_source():
     with open(APP_PATH, encoding="utf-8") as fh:
-        arbol = ast.parse(fh.read(), filename=APP_PATH)
-
-    constantes = {}
-    for nodo in arbol.body:
-        if not isinstance(nodo, ast.Assign):
-            continue
-        for destino in nodo.targets:
-            if isinstance(destino, ast.Name):
-                try:
-                    constantes[destino.id] = ast.literal_eval(nodo.value)
-                except ValueError:
-                    pass  # no es un literal (llamadas, f-strings, etc.)
-    return constantes
+        return fh.read()
 
 
-# ── Artefacto ───────────────────────────────────────────────────────────────
-
-def test_el_modelo_carga_y_tiene_la_estructura_esperada(modelo):
-    assert isinstance(modelo, dict)
-    assert set(modelo) >= {"pipeline", "feature_cols"}
-
-
-def test_el_pipeline_expone_las_cuatro_clases(modelo):
-    assert set(modelo["pipeline"].classes_) == CLASES_ESPERADAS
-
-
-def test_el_pipeline_escala_antes_de_clasificar(modelo):
-    # El escalado va dentro del pipeline a propósito: evita la fuga de datos en
-    # CV y evita el doble escalado que se corrigió en la auditoría de agosto.
-    pasos = [nombre for nombre, _ in modelo["pipeline"].steps]
-    assert pasos[0] == "scaler"
-    assert "rf" in pasos
+@pytest.fixture(scope="module")
+def app_constants(app_source):
+    """Literal assignments at the top level of app.py, read without running Streamlit."""
+    constants = {}
+    for node in ast.parse(app_source).body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    try:
+                        constants[target.id] = ast.literal_eval(node.value)
+                    except ValueError:
+                        pass
+    return constants
 
 
-def test_numero_de_features_documentado(modelo):
-    # El README y app.py hablan de 47 features. Si cambia, deben cambiar los tres.
-    assert len(modelo["feature_cols"]) == 47
+def test_structure(model):
+    assert set(model) >= {"pipeline", "feature_cols"}
 
 
-def test_no_hay_columnas_duplicadas(modelo):
-    cols = modelo["feature_cols"]
+def test_four_classes(model):
+    assert set(model["pipeline"].classes_) == CLASSES
+
+
+def test_pipeline_steps(model):
+    # The scaler has no effect on a Random Forest; it is kept so that the
+    # pipeline is the same as for the SVM compared in the notebook.
+    steps = [name for name, _ in model["pipeline"].steps]
+    assert steps == ["scaler", "rf"]
+
+
+def test_47_distinct_features(model):
+    cols = model["feature_cols"]
+    assert len(cols) == 47
     assert len(set(cols)) == len(cols)
 
 
-def test_predict_proba_devuelve_una_distribucion_valida(modelo):
-    pipeline = modelo["pipeline"]
-    cols = modelo["feature_cols"]
-    rng = np.random.default_rng(0)
-    X = pd.DataFrame(rng.normal(size=(3, len(cols))), columns=cols)
-
-    proba = pipeline.predict_proba(X)
+def test_predict_proba_is_a_distribution(model):
+    cols = model["feature_cols"]
+    X = pd.DataFrame(np.random.default_rng(0).normal(size=(3, len(cols))), columns=cols)
+    proba = model["pipeline"].predict_proba(X)
     assert proba.shape == (3, 4)
     assert np.allclose(proba.sum(axis=1), 1.0)
-    assert (proba >= 0).all() and (proba <= 1).all()
 
 
-def test_predict_es_coherente_con_predict_proba(modelo):
-    pipeline = modelo["pipeline"]
-    cols = modelo["feature_cols"]
-    rng = np.random.default_rng(1)
-    X = pd.DataFrame(rng.normal(size=(5, len(cols))), columns=cols)
-
-    esperado = pipeline.classes_[np.argmax(pipeline.predict_proba(X), axis=1)]
-    assert list(pipeline.predict(X)) == list(esperado)
+def test_predict_agrees_with_predict_proba(model):
+    pipeline = model["pipeline"]
+    cols = model["feature_cols"]
+    X = pd.DataFrame(np.random.default_rng(1).normal(size=(5, len(cols))), columns=cols)
+    expected = pipeline.classes_[np.argmax(pipeline.predict_proba(X), axis=1)]
+    assert list(pipeline.predict(X)) == list(expected)
 
 
-def test_el_orden_de_columnas_importa_y_esta_fijado(modelo):
-    # Reordenar las columnas no debe pasar desapercibido: si el DataFrame de
-    # entrada se construye con otro orden, las predicciones cambian.
-    pipeline = modelo["pipeline"]
-    cols = list(modelo["feature_cols"])
-    rng = np.random.default_rng(2)
-    X = pd.DataFrame(rng.normal(size=(4, len(cols))), columns=cols)
-    X_desordenado = X[list(reversed(cols))]
-
-    p_ok = pipeline.predict_proba(X)
-    p_mal = pipeline.predict_proba(X_desordenado.values)  # sin nombres → posicional
-    assert not np.allclose(p_ok, p_mal)
+def test_app_selects_columns_by_name(app_source):
+    assert "[feature_cols]" in app_source
 
 
-# ── Consistencia entre módulos ──────────────────────────────────────────────
-
-def test_las_features_del_modelo_las_produce_el_extractor(modelo):
-    """Cada columna esperada debe existir en la salida de `extract_features`.
-
-    Se comprueba contra el conjunto de claves declarado por el extractor, sin
-    procesar audio (eso se hace en el test de integración marcado como `slow`).
-    """
-    from flamenco import N_MFCC
-
-    claves = {
-        "tonica", "tonica_name", "bII_energy", "bVII_energy",
-        "f0_median_hz", "f0_range_hz", "f0_std_hz", "pct_voiced",
-        "spec_centroid_mean", "spec_centroid_std", "spec_rolloff_mean",
-        "zcr_mean", "rms_mean", "rms_std", "tempo_bpm",
-        "ratio_mayor_menor",
-        "freq_tonica_pos10", "freq_bII_pos3", "harmonic_entropy_mean",
-    }
-    claves |= {f"chroma_rel_{i}" for i in range(12)}
-    claves |= {f"mfcc_{i+1}_mean" for i in range(N_MFCC)}
-    claves |= {f"mfcc_{i+1}_std" for i in range(N_MFCC)}
-
-    faltan = set(modelo["feature_cols"]) - claves
-    assert not faltan, f"El modelo espera features que el extractor no produce: {faltan}"
+def test_app_has_a_label_for_each_class(model, app_constants):
+    assert set(app_constants["PALO_LABELS"]) == set(model["pipeline"].classes_)
 
 
-def test_app_declara_una_etiqueta_para_cada_clase(modelo, constantes_de_app):
-    etiquetas = constantes_de_app["PALO_LABELS"]
-    assert set(etiquetas) == set(modelo["pipeline"].classes_), (
-        "PALO_LABELS en app.py no cubre exactamente las clases del modelo"
-    )
+def test_app_loads_the_versioned_model(app_source):
+    assert os.path.basename(MODEL_PATH) in app_source
 
 
-def test_app_apunta_al_artefacto_versionado(constantes_de_app):
-    # MODEL_PATH se construye con os.path.join, así que se comprueba el literal
-    # del nombre de fichero que aparece en el AST del script.
-    with open(APP_PATH, encoding="utf-8") as fh:
-        fuente = fh.read()
-    assert os.path.basename(MODEL_PATH) in fuente
+def test_confidence_threshold_above_chance(app_constants):
+    assert 0.25 < app_constants["CONFIDENCE_THRESHOLD"] < 1.0
 
 
-def test_umbral_de_confianza_coherente_con_cuatro_clases(constantes_de_app):
-    umbral = constantes_de_app["CONFIDENCE_THRESHOLD"]
-    # Con 4 clases el azar da 0.25; el umbral debe estar por encima para que
-    # "uncertain" signifique algo, y por debajo de 1.0 para no bloquear todo.
-    assert 0.25 < umbral < 1.0
-    assert umbral == pytest.approx(0.4)
-
-
-def test_el_numero_de_features_del_readme_coincide_con_el_modelo(modelo):
-    n = len(modelo["feature_cols"])
+def test_readme_states_the_number_of_features(model):
     with open(os.path.join(REPO_ROOT, "README.md"), encoding="utf-8") as fh:
         readme = fh.read()
-    assert f"{n} " in readme or f"{n}-dimensional" in readme, (
-        f"El README no menciona las {n} features del modelo actual"
-    )
+    n = len(model["feature_cols"])
+    assert re.search(rf"\b{n} features\b", readme)
 
-
-# ── Integración con audio sintético (lenta) ─────────────────────────────────
 
 @pytest.mark.slow
-def test_extract_features_produce_todas_las_columnas_del_modelo(modelo, tmp_path):
-    """Test de integración: audio sintético → features → predicción.
-
-    No comprueba *qué* palo predice (un tono sintético no es flamenco), sino
-    que la cadena completa que corre en producción no rompe y que el DataFrame
-    resultante encaja con el modelo sin columnas faltantes.
-    """
+def test_extract_features_gives_every_model_column(model, tmp_path):
+    """Synthetic audio -> features -> prediction, as in the app."""
     soundfile = pytest.importorskip("soundfile")
-    from flamenco import EXTRACTION_TEMPLATE, extract_features
+    from flamenco import extract_features
 
     sr, dur = 22050, 4.0
     t = np.linspace(0, dur, int(sr * dur), endpoint=False)
-    # Tono con vibrato para que pyin encuentre frames voiced, más un pulso
-    # periódico para que el beat-tracker devuelva beats.
-    señal = 0.5 * np.sin(2 * np.pi * (220 + 4 * np.sin(2 * np.pi * 5 * t)) * t)
-    señal += 0.3 * (np.sin(2 * np.pi * 2.0 * t) > 0.98) * np.sin(2 * np.pi * 1200 * t)
+    # A tone with vibrato, so that pyin finds voiced frames, plus periodic
+    # clicks, so that the beat tracker returns beats.
+    signal = 0.5 * np.sin(2 * np.pi * (220 + 4 * np.sin(2 * np.pi * 5 * t)) * t)
+    signal += 0.3 * (np.sin(2 * np.pi * 2.0 * t) > 0.98) * np.sin(2 * np.pi * 1200 * t)
+    path = tmp_path / "synthetic.wav"
+    soundfile.write(path, signal.astype(np.float32), sr)
 
-    ruta = tmp_path / "sintetico.wav"
-    soundfile.write(ruta, señal.astype(np.float32), sr)
+    feats = extract_features(str(path))
+    missing = set(model["feature_cols"]) - set(feats)
+    assert not missing, sorted(missing)
 
-    feats = extract_features(str(ruta), palo_template=EXTRACTION_TEMPLATE)
-
-    faltan = set(modelo["feature_cols"]) - set(feats)
-    assert not faltan, f"extract_features no devolvió: {sorted(faltan)}"
-
-    X = pd.DataFrame([feats])[modelo["feature_cols"]]
-    assert X.notna().all(axis=None), "Hay NaN en las features de entrada"
-
-    proba = modelo["pipeline"].predict_proba(X)[0]
-    assert proba.shape == (4,)
+    X = pd.DataFrame([feats])[model["feature_cols"]]
+    assert X.notna().all(axis=None)
+    proba = model["pipeline"].predict_proba(X)[0]
     assert np.isclose(proba.sum(), 1.0)

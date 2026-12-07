@@ -1,56 +1,44 @@
-"""Tests de `parse_label`: nombre de archivo → etiqueta de palo normalizada.
-
-El dataset cante100 codifica el palo en el último segmento del nombre de
-archivo, e incluye varias erratas ortográficas. La normalización se hace en
-`LABEL_MAP`; estos tests fijan ese comportamiento para que un cambio
-accidental en el diccionario rompa el CI en vez de rompar silenciosamente
-la distribución de clases.
-"""
+"""parse_label: file name -> palo label, including the spelling slips in cante100."""
 
 import pytest
 
 from flamenco import LABEL_MAP, TARGET_4, parse_label
 
 
-def test_parse_label_caso_estandar():
-    assert parse_label("027_ManuelSotoSordero_Soleares.mp3") == "soleares"
+def test_standard_name():
+    assert parse_label("046_ManuelSotoSordera_Alegrias.mp3") == "alegrias"
 
 
-def test_parse_label_ignora_ruta_completa():
-    assert parse_label("/tmp/audio/003_Alguien_Bulerias.mp3") == "bulerias"
+def test_full_path_is_ignored():
+    assert parse_label("/tmp/audio/003_Someone_Bulerias.mp3") == "bulerias"
 
 
-def test_parse_label_es_insensible_a_mayusculas():
+def test_case_insensitive():
     assert parse_label("001_X_SEGUIRIYAS.mp3") == "seguiriyas"
 
 
 @pytest.mark.parametrize(
-    "filename, esperado",
+    "filename, expected",
     [
-        ("010_X_Buleria.mp3", "bulerias"),            # errata: singular
-        ("011_X_Buerias.mp3", "bulerias"),            # errata: falta la 'l'
+        ("010_X_Buleria.mp3", "bulerias"),
+        ("011_X_Buerias.mp3", "bulerias"),
         ("012_X_Malagenasgranainas.mp3", "malaguenasgraninas"),
         ("013_X_Malaguenasgranainas.mp3", "malaguenasgraninas"),
         ("014_X_AntonioMairenaTonas.mp3", "tonas"),
     ],
 )
-def test_parse_label_normaliza_erratas_del_dataset(filename, esperado):
-    assert parse_label(filename) == esperado
+def test_dataset_spelling_slips(filename, expected):
+    assert parse_label(filename) == expected
 
 
-def test_parse_label_etiqueta_desconocida_se_devuelve_tal_cual():
-    # No se inventa un mapeo: una etiqueta no vista pasa sin transformar,
-    # lo que la hará visible en el value_counts en vez de ocultarla.
+def test_unknown_label_is_returned_unchanged():
     assert parse_label("099_X_Zorongo.mp3") == "zorongo"
 
 
-def test_label_map_es_idempotente():
-    # Aplicar el mapeo dos veces debe dar el mismo resultado; si no, hay una
-    # cadena de alias mal definida (a → b → c).
-    for valor in set(LABEL_MAP.values()):
-        assert LABEL_MAP.get(valor, valor) == valor
+def test_label_map_has_no_alias_chains():
+    for value in set(LABEL_MAP.values()):
+        assert LABEL_MAP.get(value, value) == value
 
 
-def test_las_cuatro_clases_objetivo_son_alcanzables():
-    # Cada palo objetivo debe ser un valor de salida real de la normalización.
+def test_the_four_target_palos_are_reachable():
     assert TARGET_4.issubset(set(LABEL_MAP.values()))

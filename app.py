@@ -1,4 +1,3 @@
-import sys
 import os
 import tempfile
 
@@ -7,10 +6,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-_HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)
+from flamenco import extract_features
 
-from flamenco import EXTRACTION_TEMPLATE, extract_features
+_HERE = os.path.dirname(os.path.abspath(__file__))
 
 MODEL_PATH = os.path.join(_HERE, "flamenco_classifier_v3.joblib")
 CONFIDENCE_THRESHOLD = 0.4
@@ -28,14 +26,15 @@ def load_model():
     return joblib.load(MODEL_PATH)
 
 
-# ── Layout ──────────────────────────────────────────────────────────────────
 st.title("Flamenco Palo Classifier")
 st.markdown(
     "Classifies a flamenco audio recording into one of four palos: "
     "**soleares**, **seguiriyas**, **bulerías**, or **alegrías**. "
-    "The model uses 47 musicologically informed audio features "
-    "(chroma, F0, MFCCs, Phrygian mode indicators, positional beat-cycle features) "
-    "trained on the [cante100](https://zenodo.org/record/1322542) dataset."
+    "A Random Forest over 47 audio features (chroma relative to the tonic, F0, "
+    "MFCCs, tempo and beat-position features), trained on 40 recordings of the "
+    "[cante100](https://zenodo.org/record/1322542) dataset. Research prototype: "
+    "most of its accuracy comes from the tempo estimate, which is measured at a "
+    "different metrical level for different palos."
 )
 
 st.divider()
@@ -48,9 +47,18 @@ if uploaded is not None:
         tmp.write(uploaded.read())
         tmp_path = tmp.name
 
-    with st.spinner("Extracting audio features… this takes 20–40 seconds."):
+    try:
+        model_data = load_model()
+        pipeline = model_data["pipeline"]
+        feature_cols = model_data["feature_cols"]
+    except Exception as exc:
+        st.error(f"Could not load model: {exc}")
+        os.unlink(tmp_path)
+        st.stop()
+
+    with st.spinner("Extracting audio features (20-40 seconds)..."):
         try:
-            feats = extract_features(tmp_path, palo_template=EXTRACTION_TEMPLATE)
+            feats = extract_features(tmp_path)
         except Exception as exc:
             st.error(f"Feature extraction failed: {exc}")
             os.unlink(tmp_path)
@@ -58,16 +66,15 @@ if uploaded is not None:
 
     os.unlink(tmp_path)
 
-    try:
-        model_data = load_model()
-        pipeline = model_data["pipeline"]
-        feature_cols = model_data["feature_cols"]
-    except Exception as exc:
-        st.error(f"Could not load model: {exc}")
+    X = pd.DataFrame([feats])[feature_cols]
+    missing = [c for c in feature_cols if pd.isna(X[c].iloc[0])]
+    if missing:
+        # e.g. no voiced frames for pyin; the model was trained without missing values.
+        st.error("Some features could not be computed for this recording "
+                 f"({', '.join(missing)}), so no prediction is made.")
         st.stop()
 
     try:
-        X = pd.DataFrame([feats])[feature_cols]
         proba = pipeline.predict_proba(X)[0]
         classes = pipeline.classes_
     except Exception as exc:
@@ -82,7 +89,7 @@ if uploaded is not None:
 
     if confidence < CONFIDENCE_THRESHOLD:
         st.warning(
-            f"⚠️ **Uncertain prediction** (max confidence: {confidence:.0%}). "
+            f"**Uncertain prediction** (max confidence: {confidence:.0%}). "
             "The recording may not belong to any of the four target palos, "
             "or the audio quality may be too low for reliable classification."
         )

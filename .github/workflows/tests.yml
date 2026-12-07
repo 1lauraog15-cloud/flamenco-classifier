@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 3.11 es el mínimo que admiten numpy 2.4.6 y scikit-learn 1.9.0;
-        # 3.12 es la versión de desarrollo y de despliegue.
-        python-version: ["3.11", "3.12"]
+        # 3.11 is the oldest version supported by numpy 2.4.6 and
+        # scikit-learn 1.9.0; development uses 3.13.
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Configurar Python ${{ matrix.python-version }}
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
@@ -29,28 +29,30 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
-      - name: Instalar dependencias
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Lint (solo errores duros)
-        # Conjunto mínimo: sintaxis rota, nombres indefinidos, comparaciones
-        # inválidas. Deliberadamente no se imponen reglas de estilo: el CI está
-        # para detectar código roto, no para discutir formato.
-        run: ruff check --select E9,F63,F7,F82 .
+      - name: Lint
+        run: ruff check --select E9,F .
 
       - name: Tests
         run: pytest -v --durations=5
 
-      - name: Comprobar que el modelo desplegado carga con las versiones fijadas
-        # El .joblib se serializó con scikit-learn 1.9.0. Si un pin cambia y la
-        # deserialización deja de ser limpia, se ve aquí y no en producción.
+      - name: Check that the saved model loads with the pinned versions
+        # The model was saved with scikit-learn 1.9.0.
         run: |
           python - <<'PY'
           import warnings, joblib, sklearn
           with warnings.catch_warnings():
               warnings.simplefilter("error", sklearn.exceptions.InconsistentVersionWarning)
-              modelo = joblib.load("flamenco_classifier_v3.joblib")
-          print("OK:", sklearn.__version__, list(modelo["pipeline"].classes_))
+              model = joblib.load("flamenco_classifier_v3.joblib")
+          print("OK:", sklearn.__version__, list(model["pipeline"].classes_))
           PY
+
+      - name: Reproduce the tempo analysis
+        run: |
+          python analysis/tempo_vs_annotations.py
+          python analysis/tempo_metrical_level.py
+          git diff --exit-code analysis/tempo_vs_annotations.csv
